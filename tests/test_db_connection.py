@@ -64,3 +64,16 @@ def test_connection_error_when_parent_is_regular_file(tmp_path: Path) -> None:
 
     with pytest.raises(DatabaseConnectionError):
         get_connection(invalid_db_path)
+
+
+def test_connection_supports_explicit_isolation_and_timeout(temp_db_path: Path) -> None:
+    """get_connection accepts explicit timeout and isolation_level parameters."""
+    connection = get_connection(temp_db_path, timeout=15.0, isolation_level=None)
+    try:
+        assert connection.isolation_level is None
+        connection.execute("BEGIN IMMEDIATE;")
+        assert connection.in_transaction is True
+        connection.execute("ROLLBACK;")
+        assert connection.in_transaction is False
+    finally:
+        close_connection(connection)

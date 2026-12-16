@@ -5,11 +5,15 @@ import sys
 from pathlib import Path
 
 from database.db import close_connection, get_connection, resolve_db_path
-from database.schema import create_tables
+from database.schema import (
+    create_indexes,
+    create_tables,
+    migrate_ip_allocations_table,
+)
 
 
 def initialize_database(db_path: str | Path | None = None) -> str | Path:
-    """Initialize the SQLite database and create all required tables.
+    """Initialize the SQLite database and create or migrate required tables.
 
     Manages the transaction explicitly and closes the connection on exit.
     """
@@ -17,13 +21,16 @@ def initialize_database(db_path: str | Path | None = None) -> str | Path:
     connection: sqlite3.Connection | None = None
 
     try:
-        connection = get_connection(resolved_path)
+        connection = get_connection(resolved_path, isolation_level=None)
+        connection.execute("BEGIN IMMEDIATE;")
         create_tables(connection)
-        connection.commit()
+        migrate_ip_allocations_table(connection)
+        create_indexes(connection)
+        connection.execute("COMMIT;")
         return resolved_path
     except sqlite3.Error:
-        if connection is not None:
-            connection.rollback()
+        if connection is not None and connection.in_transaction:
+            connection.execute("ROLLBACK;")
         raise
     finally:
         close_connection(connection)

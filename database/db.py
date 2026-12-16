@@ -7,6 +7,7 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 DB_PATH = BASE_DIR / "database" / "wireless_controller.db"
 DB_PATH_ENV_VAR = "WIRELESS_CONTROLLER_DB_PATH"
+DEFAULT_TIMEOUT_SECONDS = 10.0
 
 
 class DatabaseConnectionError(sqlite3.Error):
@@ -28,7 +29,11 @@ def resolve_db_path(db_path: str | Path | None = None) -> str | Path:
     return DB_PATH
 
 
-def get_connection(db_path: str | Path | None = None) -> sqlite3.Connection:
+def get_connection(
+    db_path: str | Path | None = None,
+    timeout: float = DEFAULT_TIMEOUT_SECONDS,
+    isolation_level: str | None = "",
+) -> sqlite3.Connection:
     """Create and configure a SQLite connection.
 
     Enables foreign key constraint enforcement and row access by column name.
@@ -40,7 +45,11 @@ def get_connection(db_path: str | Path | None = None) -> sqlite3.Connection:
         if isinstance(target_path, Path):
             target_path.parent.mkdir(parents=True, exist_ok=True)
 
-        connection = sqlite3.connect(target_path)
+        connection = sqlite3.connect(
+            target_path,
+            timeout=timeout,
+            isolation_level=isolation_level,
+        )
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON;")
         return connection
