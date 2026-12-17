@@ -3,20 +3,50 @@
 import sqlite3
 
 _UNSET = object()
+UNSET = _UNSET
+
+_DEVICE_COLUMNS = (
+    "device_id, device_name, container_id, device_uid, management_ip, "
+    "grpc_port, mac_address, location, device_type, created_at"
+)
 
 
 def create_device(
     connection: sqlite3.Connection,
     device_name: str,
     container_id: str | None = None,
+    device_uid: str | None = None,
+    management_ip: str | None = None,
+    grpc_port: int = 50051,
+    mac_address: str | None = None,
+    location: str | None = None,
+    device_type: str | None = None,
 ) -> int:
     """Insert a new device record and return its generated device_id."""
     cursor = connection.execute(
         """
-        INSERT INTO devices (device_name, container_id)
-        VALUES (?, ?);
+        INSERT INTO devices (
+            device_name,
+            container_id,
+            device_uid,
+            management_ip,
+            grpc_port,
+            mac_address,
+            location,
+            device_type
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?);
         """,
-        (device_name, container_id),
+        (
+            device_name,
+            container_id,
+            device_uid,
+            management_ip,
+            grpc_port,
+            mac_address,
+            location,
+            device_type,
+        ),
     )
     return int(cursor.lastrowid)
 
@@ -27,8 +57,8 @@ def get_device_by_id(
 ) -> sqlite3.Row | None:
     """Retrieve a device record by its device_id."""
     cursor = connection.execute(
-        """
-        SELECT device_id, device_name, container_id, created_at
+        f"""
+        SELECT {_DEVICE_COLUMNS}
         FROM devices
         WHERE device_id = ?;
         """,
@@ -43,8 +73,8 @@ def get_device_by_name(
 ) -> sqlite3.Row | None:
     """Retrieve a device record by its unique device_name."""
     cursor = connection.execute(
-        """
-        SELECT device_id, device_name, container_id, created_at
+        f"""
+        SELECT {_DEVICE_COLUMNS}
         FROM devices
         WHERE device_name = ?;
         """,
@@ -53,11 +83,43 @@ def get_device_by_name(
     return cursor.fetchone()
 
 
+def get_device_by_uid(
+    connection: sqlite3.Connection,
+    device_uid: str,
+) -> sqlite3.Row | None:
+    """Retrieve a device record by its unique DEVICE_ID (device_uid)."""
+    cursor = connection.execute(
+        f"""
+        SELECT {_DEVICE_COLUMNS}
+        FROM devices
+        WHERE device_uid = ?;
+        """,
+        (device_uid,),
+    )
+    return cursor.fetchone()
+
+
+def get_device_by_management_ip(
+    connection: sqlite3.Connection,
+    management_ip: str,
+) -> sqlite3.Row | None:
+    """Retrieve a device record by its immutable management_ip."""
+    cursor = connection.execute(
+        f"""
+        SELECT {_DEVICE_COLUMNS}
+        FROM devices
+        WHERE management_ip = ?;
+        """,
+        (management_ip,),
+    )
+    return cursor.fetchone()
+
+
 def list_devices(connection: sqlite3.Connection) -> list[sqlite3.Row]:
     """Retrieve all registered devices ordered by device_id."""
     cursor = connection.execute(
-        """
-        SELECT device_id, device_name, container_id, created_at
+        f"""
+        SELECT {_DEVICE_COLUMNS}
         FROM devices
         ORDER BY device_id ASC;
         """
@@ -70,18 +132,26 @@ def update_device(
     device_id: int,
     device_name: str | None = None,
     container_id: str | None | object = _UNSET,
+    mac_address: str | None | object = _UNSET,
+    location: str | None | object = _UNSET,
+    device_type: str | None | object = _UNSET,
 ) -> bool:
-    """Update device_name and/or container_id for an existing device."""
+    """Update editable metadata fields for an existing device."""
+    field_updates: tuple[tuple[str, object], ...] = (
+        ("device_name", device_name if device_name is not None else _UNSET),
+        ("container_id", container_id),
+        ("mac_address", mac_address),
+        ("location", location),
+        ("device_type", device_type),
+    )
+
     assignments: list[str] = []
     params: list[object] = []
 
-    if device_name is not None:
-        assignments.append("device_name = ?")
-        params.append(device_name)
-
-    if container_id is not _UNSET:
-        assignments.append("container_id = ?")
-        params.append(container_id)
+    for column, value in field_updates:
+        if value is not _UNSET:
+            assignments.append(f"{column} = ?")
+            params.append(value)
 
     if not assignments:
         return False

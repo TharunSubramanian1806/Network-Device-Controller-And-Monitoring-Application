@@ -1,0 +1,26 @@
+FROM python:3.12-slim
+
+WORKDIR /app
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app \
+    DEVICE_DB_PATH=/data/device.db \
+    DEVICE_GRPC_HOST=0.0.0.0 \
+    DEVICE_GRPC_PORT=50051
+
+RUN pip install --no-cache-dir \
+    grpcio==1.86.1 \
+    grpcio-tools==1.86.1 \
+    protobuf==7.37.0
+
+COPY proto/ ./proto/
+COPY devices/ ./devices/
+COPY scripts/ ./scripts/
+
+RUN sh scripts/generate_proto.sh && mkdir -p /data
+
+VOLUME ["/data"]
+EXPOSE 50051
+
+CMD ["python", "-m", "devices.main"]

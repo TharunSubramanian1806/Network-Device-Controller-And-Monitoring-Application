@@ -8,7 +8,8 @@ from database.db import close_connection, get_connection, resolve_db_path
 from database.schema import (
     create_indexes,
     create_tables,
-    migrate_ip_allocations_table,
+    migrate_controller_columns,
+    remove_ipam_schema,
 )
 
 
@@ -24,7 +25,8 @@ def initialize_database(db_path: str | Path | None = None) -> str | Path:
         connection = get_connection(resolved_path, isolation_level=None)
         connection.execute("BEGIN IMMEDIATE;")
         create_tables(connection)
-        migrate_ip_allocations_table(connection)
+        remove_ipam_schema(connection)
+        migrate_controller_columns(connection)
         create_indexes(connection)
         connection.execute("COMMIT;")
         return resolved_path

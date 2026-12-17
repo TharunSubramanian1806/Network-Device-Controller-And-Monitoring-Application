@@ -1,0 +1,25 @@
+FROM python:3.12-slim
+
+WORKDIR /app
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app \
+    WLC_DB_PATH=/data/wireless_controller.db \
+    WLC_REST_HOST=0.0.0.0 \
+    WLC_REST_PORT=8000
+
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY proto/ ./proto/
+COPY database/ ./database/
+COPY controller/ ./controller/
+COPY scripts/ ./scripts/
+
+RUN sh scripts/generate_proto.sh && mkdir -p /data
+
+VOLUME ["/data"]
+EXPOSE 8000
+
+CMD ["python", "-m", "controller.main"]

@@ -1,0 +1,17 @@
+.git/
+.gitignore
+.DS_Store
+.pytest_cache/
+__pycache__/
+*.py[cod]
+*.pyc
+venv/
+.venv/
+database/*.db
+database/*.db.*
+database/*.sqlite*
+proto/*_pb2.py
+proto/*_pb2_grpc.py
+tests/
+docs/
+frontend/

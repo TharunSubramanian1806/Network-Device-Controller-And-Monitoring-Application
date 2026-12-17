@@ -96,3 +96,53 @@ def list_events(
 ) -> list[sqlite3.Row]:
     """Retrieve all event logs ordered by event_id."""
     return _fetch_events(connection, limit=limit)
+
+
+def _build_event_filters(
+    device_id: int | None = None,
+    event_type: str | None = None,
+) -> tuple[str, list[object]]:
+    """Build parameterized WHERE clause and parameter list for event queries."""
+    clauses: list[str] = []
+    params: list[object] = []
+
+    if device_id is not None:
+        clauses.append("device_id = ?")
+        params.append(device_id)
+    if event_type is not None:
+        clauses.append("event_type = ?")
+        params.append(event_type)
+
+    where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    return where_sql, params
+
+
+def query_events(
+    connection: sqlite3.Connection,
+    device_id: int | None = None,
+    event_type: str | None = None,
+    limit: int = 100,
+    offset: int = 0,
+) -> list[sqlite3.Row]:
+    """Retrieve paginated event logs newest-first with optional filters."""
+    where_sql, params = _build_event_filters(device_id=device_id, event_type=event_type)
+    query = (
+        f"{_SELECT_EVENT_COLUMNS} {where_sql} "
+        "ORDER BY event_id DESC LIMIT ? OFFSET ?;"
+    )
+    params.extend([limit, offset])
+    return connection.execute(query, params).fetchall()
+
+
+def count_events(
+    connection: sqlite3.Connection,
+    device_id: int | None = None,
+    event_type: str | None = None,
+) -> int:
+    """Count total event log rows matching optional filters."""
+    where_sql, params = _build_event_filters(device_id=device_id, event_type=event_type)
+    row = connection.execute(
+        f"SELECT COUNT(*) AS total FROM event_logs {where_sql};",
+        params,
+    ).fetchone()
+    return int(row["total"]) if row is not None else 0

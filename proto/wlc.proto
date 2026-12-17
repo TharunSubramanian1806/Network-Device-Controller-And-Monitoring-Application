@@ -1,0 +1,65 @@
+syntax = "proto3";
+
+package wlc;
+
+message DeviceInfoRequest {
+  string requester = 1;
+}
+
+message DeviceInfoResponse {
+  string device_id = 1;
+  string device_name = 2;
+  string mac_address = 3;
+  string device_type = 4;
+  string management_ip = 5;
+  string location = 6;
+  int32 config_version = 7;
+}
+
+message DeviceConfig {
+  string device_name = 1;
+  string mac_address = 2;
+  string ssid = 3;
+  int32 vlan_id = 4;
+  string location = 5;
+  string device_type = 6;
+}
+
+message ApplyConfigurationRequest {
+  int32 desired_version = 1;
+  DeviceConfig config = 2;
+}
+
+message ApplyConfigurationResponse {
+  bool success = 1;
+  int32 applied_version = 2;
+  string updated_at = 3;
+  string message = 4;
+}
+
+message GetConfigurationRequest {}
+
+message GetConfigurationResponse {
+  DeviceConfig config = 1;
+  int32 config_version = 2;
+  string updated_at = 3;
+}
+
+message EchoRequest {
+  int64 sequence = 1;
+  string timestamp_utc = 2;
+}
+
+message EchoResponse {
+  bool alive = 1;
+  string device_id = 2;
+  string timestamp_utc = 3;
+  int32 config_version = 4;
+}
+
+service DeviceService {
+  rpc GetDeviceInfo (DeviceInfoRequest) returns (DeviceInfoResponse);
+  rpc ApplyConfiguration (ApplyConfigurationRequest) returns (ApplyConfigurationResponse);
+  rpc GetConfiguration (GetConfigurationRequest) returns (GetConfigurationResponse);
+  rpc Echo (EchoRequest) returns (EchoResponse);
+}

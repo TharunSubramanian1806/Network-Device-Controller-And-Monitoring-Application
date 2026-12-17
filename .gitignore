@@ -26,6 +26,7 @@ htmlcov/
 # SQLite Database
 # ==============================
 *.db
+*.db.*
 *.sqlite
 *.sqlite3
 *.db-journal
@@ -73,3 +74,10 @@ pnpm-debug.log*
 *.tmp
 *.bak
 *.orig
+
+# ==============================
+# Generated Protocol Buffer stubs
+# ==============================
+proto/*_pb2.py
+proto/*_pb2.pyi
+proto/*_pb2_grpc.py

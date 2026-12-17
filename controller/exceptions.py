@@ -1,41 +1,57 @@
-"""Custom exceptions for the Wireless Controller IPAM module."""
+"""Custom exceptions for the Wireless Controller backend."""
 
 
-class IPAMError(Exception):
-    """Base exception for all IP Address Management (IPAM) errors."""
+class ControllerError(Exception):
+    """Base exception for controller business logic and communication errors."""
 
 
-class InvalidIPAddressError(IPAMError):
-    """Raised when an IPv4 address is malformed or unsupported."""
-
-
-class InvalidNetworkRangeError(IPAMError):
-    """Raised when a network CIDR is invalid, IPv6, or lacks usable hosts."""
-
-
-class InvalidPoolConfigurationError(IPAMError):
-    """Raised when pool start/end boundaries are invalid for the subnet."""
-
-
-class DeviceNotFoundError(IPAMError):
+class DeviceNotFoundError(ControllerError):
     """Raised when the requested device does not exist in the database."""
 
 
-class DuplicateAllocationError(IPAMError):
-    """Raised when an allocation violates active uniqueness constraints."""
+class DeviceAlreadyExistsError(ControllerError):
+    """Raised when registering a device with a duplicate name or container ID."""
 
 
-class DeviceAlreadyAllocatedError(DuplicateAllocationError):
-    """Raised when a device already holds an active IP allocation."""
+class DeviceValidationError(ControllerError):
+    """Raised when device registration parameters fail validation."""
 
 
-class IPPoolExhaustedError(IPAMError):
-    """Raised when no available IP addresses remain in the pool."""
+class ConfigurationValidationError(ControllerError):
+    """Raised when AP configuration values violate validation rules."""
 
 
-class NoActiveAllocationError(IPAMError):
-    """Raised when attempting to release an IP for a device with no active IP."""
+class ConfigurationNotFoundError(ControllerError):
+    """Raised when no stored configuration exists for a registered device."""
 
 
-class IPAMDatabaseError(IPAMError):
-    """Raised when an unexpected database failure occurs during IPAM operations."""
+class ConfigurationDeliveryError(ControllerError):
+    """Raised when delivering or applying configuration on an AP agent fails."""
+
+    def __init__(self, message: str, saved_configuration: object | None = None) -> None:
+        super().__init__(message)
+        self.saved_configuration = saved_configuration
+
+
+class GRPCCommunicationError(ControllerError):
+    """Raised on gRPC transport or stream protocol errors."""
+
+
+class DeviceUnreachableError(GRPCCommunicationError):
+    """Raised when a device gRPC endpoint cannot be reached or times out."""
+
+    def __init__(self, message: str, saved_configuration: object | None = None) -> None:
+        super().__init__(message)
+        self.saved_configuration = saved_configuration
+
+
+class InvalidDeviceResponseError(ControllerError):
+    """Raised when a device returns invalid or incomplete onboarding metadata."""
+
+
+class ImmutableFieldError(ControllerError):
+    """Raised when attempting to modify an immutable field such as management_ip."""
+
+
+class ControllerDatabaseError(ControllerError):
+    """Raised when an unexpected database failure occurs in controller services."""
