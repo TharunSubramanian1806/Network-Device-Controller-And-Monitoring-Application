@@ -8,6 +8,6 @@ export async function listEvents({ deviceId, eventType, limit = 100, offset = 0 
   if (eventType) {
     params.event_type = eventType;
   }
-  const { data } = await apiClient.get("/api/events", { params });
+  const { data } = await apiClient.get("/events", { params });
   return data;
 }

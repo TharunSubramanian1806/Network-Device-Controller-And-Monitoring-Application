@@ -4,22 +4,24 @@ services:
       context: .
       dockerfile: Dockerfile.controller
     container_name: wlc-controller
-    ports:
-      - "8000:8000"
     environment:
-      WLC_DB_PATH: /data/wireless_controller.db
-      WLC_REST_HOST: 0.0.0.0
-      WLC_REST_PORT: 8000
-      WLC_DEVICE_GRPC_PORT: 50051
-      WLC_GRPC_TIMEOUT_SECONDS: ${WLC_GRPC_TIMEOUT_SECONDS:-5.0}
-      WLC_ECHO_TIMEOUT_SECONDS: ${WLC_ECHO_TIMEOUT_SECONDS:-5.0}
-      WLC_HEALTH_CHECK_INTERVAL_SECONDS: ${WLC_HEALTH_CHECK_INTERVAL_SECONDS:-60.0}
-      WLC_OFFLINE_FAILURE_THRESHOLD: ${WLC_OFFLINE_FAILURE_THRESHOLD:-2}
+      WLC_REST_HOST: ${WLC_REST_HOST}
+      WLC_REST_PORT: ${WLC_REST_PORT}
+      WLC_DEVICE_GRPC_PORT: ${WLC_DEVICE_GRPC_PORT}
+      WLC_GRPC_TIMEOUT_SECONDS: ${WLC_GRPC_TIMEOUT_SECONDS}
+      WLC_DB_PATH: ${WLC_DB_PATH}
+      WLC_HEALTH_CHECK_INTERVAL_SECONDS: ${WLC_HEALTH_CHECK_INTERVAL_SECONDS}
+      WLC_ECHO_TIMEOUT_SECONDS: ${WLC_ECHO_TIMEOUT_SECONDS}
+      WLC_OFFLINE_FAILURE_THRESHOLD: ${WLC_OFFLINE_FAILURE_THRESHOLD}
+      WLC_MIN_TX_POWER_DBM: ${WLC_MIN_TX_POWER_DBM}
+      WLC_MAX_TX_POWER_DBM: ${WLC_MAX_TX_POWER_DBM}
+    ports:
+      - "${CONTROLLER_HOST_PORT}:${WLC_REST_PORT}"
     volumes:
       - controller_data:/data
     networks:
       wlc_net:
-        ipv4_address: 172.28.0.10
+        ipv4_address: ${CONTROLLER_STATIC_IP}
     depends_on:
       - ap-1
       - ap-2
@@ -34,19 +36,20 @@ services:
       dockerfile: Dockerfile.device
     container_name: wlc-ap-1
     environment:
-      DEVICE_ID: ap-01
-      DEVICE_NAME: ap-1
-      DEVICE_MAC: AA:BB:CC:DD:EE:01
-      DEVICE_TYPE: WiFi6-AP
-      DEVICE_LOCATION: Floor-1
-      DEVICE_MANAGEMENT_IP: 172.28.0.11
-      DEVICE_GRPC_PORT: 50051
-      DEVICE_DB_PATH: /data/device.db
+      DEVICE_ID: ${AP1_ID}
+      DEVICE_NAME: ${AP1_NAME}
+      DEVICE_MAC: ${AP1_MAC}
+      DEVICE_TYPE: ${AP1_TYPE}
+      DEVICE_LOCATION: ${AP1_LOCATION}
+      DEVICE_MANAGEMENT_IP: ${AP1_IP}
+      DEVICE_GRPC_HOST: ${DEVICE_GRPC_HOST}
+      DEVICE_GRPC_PORT: ${DEVICE_GRPC_PORT}
+      DEVICE_DB_PATH: ${DEVICE_DB_PATH}
     volumes:
       - ap1_data:/data
     networks:
       wlc_net:
-        ipv4_address: 172.28.0.11
+        ipv4_address: ${AP1_IP}
     restart: unless-stopped
 
   ap-2:
@@ -55,19 +58,20 @@ services:
       dockerfile: Dockerfile.device
     container_name: wlc-ap-2
     environment:
-      DEVICE_ID: ap-02
-      DEVICE_NAME: ap-2
-      DEVICE_MAC: AA:BB:CC:DD:EE:02
-      DEVICE_TYPE: WiFi6-AP
-      DEVICE_LOCATION: Floor-2
-      DEVICE_MANAGEMENT_IP: 172.28.0.12
-      DEVICE_GRPC_PORT: 50051
-      DEVICE_DB_PATH: /data/device.db
+      DEVICE_ID: ${AP2_ID}
+      DEVICE_NAME: ${AP2_NAME}
+      DEVICE_MAC: ${AP2_MAC}
+      DEVICE_TYPE: ${AP2_TYPE}
+      DEVICE_LOCATION: ${AP2_LOCATION}
+      DEVICE_MANAGEMENT_IP: ${AP2_IP}
+      DEVICE_GRPC_HOST: ${DEVICE_GRPC_HOST}
+      DEVICE_GRPC_PORT: ${DEVICE_GRPC_PORT}
+      DEVICE_DB_PATH: ${DEVICE_DB_PATH}
     volumes:
       - ap2_data:/data
     networks:
       wlc_net:
-        ipv4_address: 172.28.0.12
+        ipv4_address: ${AP2_IP}
     restart: unless-stopped
 
   ap-3:
@@ -76,19 +80,20 @@ services:
       dockerfile: Dockerfile.device
     container_name: wlc-ap-3
     environment:
-      DEVICE_ID: ap-03
-      DEVICE_NAME: ap-3
-      DEVICE_MAC: AA:BB:CC:DD:EE:03
-      DEVICE_TYPE: WiFi6E-AP
-      DEVICE_LOCATION: Lobby
-      DEVICE_MANAGEMENT_IP: 172.28.0.13
-      DEVICE_GRPC_PORT: 50051
-      DEVICE_DB_PATH: /data/device.db
+      DEVICE_ID: ${AP3_ID}
+      DEVICE_NAME: ${AP3_NAME}
+      DEVICE_MAC: ${AP3_MAC}
+      DEVICE_TYPE: ${AP3_TYPE}
+      DEVICE_LOCATION: ${AP3_LOCATION}
+      DEVICE_MANAGEMENT_IP: ${AP3_IP}
+      DEVICE_GRPC_HOST: ${DEVICE_GRPC_HOST}
+      DEVICE_GRPC_PORT: ${DEVICE_GRPC_PORT}
+      DEVICE_DB_PATH: ${DEVICE_DB_PATH}
     volumes:
       - ap3_data:/data
     networks:
       wlc_net:
-        ipv4_address: 172.28.0.13
+        ipv4_address: ${AP3_IP}
     restart: unless-stopped
 
   ap-4:
@@ -97,19 +102,20 @@ services:
       dockerfile: Dockerfile.device
     container_name: wlc-ap-4
     environment:
-      DEVICE_ID: ap-04
-      DEVICE_NAME: ap-4
-      DEVICE_MAC: AA:BB:CC:DD:EE:04
-      DEVICE_TYPE: WiFi6-AP
-      DEVICE_LOCATION: Lab-A
-      DEVICE_MANAGEMENT_IP: 172.28.0.14
-      DEVICE_GRPC_PORT: 50051
-      DEVICE_DB_PATH: /data/device.db
+      DEVICE_ID: ${AP4_ID}
+      DEVICE_NAME: ${AP4_NAME}
+      DEVICE_MAC: ${AP4_MAC}
+      DEVICE_TYPE: ${AP4_TYPE}
+      DEVICE_LOCATION: ${AP4_LOCATION}
+      DEVICE_MANAGEMENT_IP: ${AP4_IP}
+      DEVICE_GRPC_HOST: ${DEVICE_GRPC_HOST}
+      DEVICE_GRPC_PORT: ${DEVICE_GRPC_PORT}
+      DEVICE_DB_PATH: ${DEVICE_DB_PATH}
     volumes:
       - ap4_data:/data
     networks:
       wlc_net:
-        ipv4_address: 172.28.0.14
+        ipv4_address: ${AP4_IP}
     restart: unless-stopped
 
   ap-5:
@@ -118,19 +124,35 @@ services:
       dockerfile: Dockerfile.device
     container_name: wlc-ap-5
     environment:
-      DEVICE_ID: ap-05
-      DEVICE_NAME: ap-5
-      DEVICE_MAC: AA:BB:CC:DD:EE:05
-      DEVICE_TYPE: WiFi6E-AP
-      DEVICE_LOCATION: Lab-B
-      DEVICE_MANAGEMENT_IP: 172.28.0.15
-      DEVICE_GRPC_PORT: 50051
-      DEVICE_DB_PATH: /data/device.db
+      DEVICE_ID: ${AP5_ID}
+      DEVICE_NAME: ${AP5_NAME}
+      DEVICE_MAC: ${AP5_MAC}
+      DEVICE_TYPE: ${AP5_TYPE}
+      DEVICE_LOCATION: ${AP5_LOCATION}
+      DEVICE_MANAGEMENT_IP: ${AP5_IP}
+      DEVICE_GRPC_HOST: ${DEVICE_GRPC_HOST}
+      DEVICE_GRPC_PORT: ${DEVICE_GRPC_PORT}
+      DEVICE_DB_PATH: ${DEVICE_DB_PATH}
     volumes:
       - ap5_data:/data
     networks:
       wlc_net:
-        ipv4_address: 172.28.0.15
+        ipv4_address: ${AP5_IP}
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL}
+    container_name: wlc-frontend
+    ports:
+      - "${FRONTEND_PORT}:80"
+    depends_on:
+      - controller
+    networks:
+      - wlc_net
     restart: unless-stopped
 
 networks:
@@ -138,8 +160,8 @@ networks:
     driver: bridge
     ipam:
       config:
-        - subnet: 172.28.0.0/24
-          gateway: 172.28.0.1
+        - subnet: ${WLC_NET_SUBNET}
+          gateway: ${WLC_NET_GATEWAY}
 
 volumes:
   controller_data:
