@@ -12,20 +12,6 @@ DEFAULT_ALLOWED_CHANNELS: tuple[int, ...] = (
     149, 153, 157, 161, 165,
 )
 DEFAULT_ALLOWED_CHANNEL_WIDTHS: tuple[int, ...] = (20, 40, 80, 160)
-DEFAULT_CORS_ORIGINS: tuple[str, ...] = (
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-)
-
-
-def _parse_cors_origins(raw_value: str | None) -> tuple[str, ...]:
-    """Parse comma-separated CORS origins from environment variable."""
-    if not raw_value:
-        return DEFAULT_CORS_ORIGINS
-    origins = tuple(item.strip() for item in raw_value.split(",") if item.strip())
-    return origins or DEFAULT_CORS_ORIGINS
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,7 +26,6 @@ class ControllerSettings:
     health_check_interval_seconds: float = 60.0
     echo_timeout_seconds: float = 5.0
     offline_failure_threshold: int = 2
-    cors_origins: tuple[str, ...] = DEFAULT_CORS_ORIGINS
     min_ssid_length: int = 1
     max_ssid_length: int = 32
     min_vlan_id: int = 1
@@ -75,7 +60,6 @@ class ControllerSettings:
             offline_failure_threshold=int(
                 os.environ.get("WLC_OFFLINE_FAILURE_THRESHOLD", "2")
             ),
-            cors_origins=_parse_cors_origins(os.environ.get("WLC_CORS_ORIGINS")),
             min_tx_power_dbm=float(os.environ.get("WLC_MIN_TX_POWER_DBM", "0.0")),
             max_tx_power_dbm=float(os.environ.get("WLC_MAX_TX_POWER_DBM", "30.0")),
         )

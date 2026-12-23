@@ -15,7 +15,7 @@ import { formatRelativeTime, formatTimestamp } from "../utils/formatters";
 import { showError } from "../utils/sweetAlert";
 
 export default function Dashboard() {
-  const { refreshTrigger, isAutoRefreshTick, triggerRefresh, healthInfo, markRefreshed } =
+  const { refreshTrigger, isAutoRefreshTick, triggerRefresh, markRefreshed } =
     useOutletContext();
   const [summary, setSummary] = useState(null);
   const [devices, setDevices] = useState([]);
@@ -269,7 +269,7 @@ export default function Dashboard() {
                 {total} total
               </span>
             </div>
-            <div className="p-3 flex-grow-1 d-flex align-items-center justify-content-center">
+            <div className="p-4 flex-grow-1 d-flex align-items-center justify-content-center">
               {loading && !summary ? (
                 <LoadingSpinner label="Loading health chart..." />
               ) : healthChartData.length === 0 ? (
@@ -279,7 +279,7 @@ export default function Dashboard() {
                   iconClass="bi-router"
                 />
               ) : (
-                <div style={{ width: "100%", height: 225 }}>
+                <div style={{ width: "100%", height: 255 }}>
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie
@@ -288,8 +288,8 @@ export default function Dashboard() {
                         nameKey="name"
                         cx="50%"
                         cy="46%"
-                        innerRadius={52}
-                        outerRadius={78}
+                        innerRadius={56}
+                        outerRadius={86}
                         paddingAngle={3}
                       >
                         {healthChartData.map((entry) => (
@@ -313,23 +313,6 @@ export default function Dashboard() {
                   </ResponsiveContainer>
                 </div>
               )}
-            </div>
-            <div
-              className="px-3 py-2 border-top d-flex flex-wrap align-items-center justify-content-between gap-2 small"
-              style={{
-                borderColor: "var(--wlc-border)",
-                backgroundColor: "var(--wlc-bg-table-head)",
-                color: "var(--wlc-heading)",
-              }}
-            >
-              <span>
-                <i className="bi bi-database me-1" aria-hidden="true" />
-                Database: <strong>{healthInfo?.database || "unknown"}</strong>
-              </span>
-              <span>
-                <i className="bi bi-activity me-1" aria-hidden="true" />
-                Monitor: <strong>{healthInfo?.health_monitor || "unknown"}</strong>
-              </span>
             </div>
           </div>
         </Col>

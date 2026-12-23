@@ -50,8 +50,8 @@ def api_env(tmp_path: Path):
             dev_server.stop(grace=0.5)
 
 
-def test_health_endpoints_and_cors(api_env) -> None:
-    """GET /health succeeds, GET /healthz is removed, and CORS allows localhost:5173."""
+def test_health_endpoints_without_cors(api_env) -> None:
+    """GET /health succeeds without CORS headers and GET /healthz is removed."""
     client, *_ = api_env
     res = client.get("/health", headers={"Origin": "http://localhost:5173"})
     assert res.status_code == 200
@@ -59,7 +59,7 @@ def test_health_endpoints_and_cors(api_env) -> None:
     assert body["status"] == "ok"
     assert body["database"] == "connected"
     assert body["health_monitor"] == "running"
-    assert res.headers.get("access-control-allow-origin") == "http://localhost:5173"
+    assert "access-control-allow-origin" not in res.headers
 
     assert client.get("/healthz").status_code == 404
 
@@ -217,6 +217,7 @@ def test_redundant_and_ipam_routes_removed_and_openapi_clean(
         "/api/devices/{device_id}",
         "/api/devices/{device_id}/configuration",
         "/api/devices/{device_id}/status",
+        "/api/devices/{device_id}/health-check",
         "/api/devices/{device_id}/history",
         "/api/summary",
         "/api/events",
@@ -238,3 +239,66 @@ def test_redundant_and_ipam_routes_removed_and_openapi_clean(
     assert res.status_code == 500
     assert res.json()["error"] == "DATABASE_ERROR"
     assert "secret" not in res.json()["message"]
+
+
+def test_manual_device_health_check_endpoint(api_env) -> None:
+    """POST /api/devices/{id}/health-check runs Echo, handles offline/recovery, and 404s."""
+    client, _, dev_db, dev_store, dev_server, dev_port = api_env
+
+    # Unknown device -> 404
+    missing = client.post("/api/devices/999/health-check")
+    assert missing.status_code == 404
+    assert missing.json()["error"] == "DEVICE_NOT_FOUND"
+
+    # Onboard reachable AP
+    onboarded = client.post(
+        "/api/devices",
+        json={"management_ip": "127.0.0.1", "grpc_port": dev_port},
+    ).json()
+    device_id = onboarded["device_id"]
+
+    # Healthy manual Echo -> ONLINE, 0 consecutive failures
+    ok_res = client.post(f"/api/devices/{device_id}/health-check")
+    assert ok_res.status_code == 200
+    ok_body = ok_res.json()
+    assert ok_body["device_id"] == device_id
+    assert ok_body["status"] == "ONLINE"
+    assert ok_body["consecutive_failures"] == 0
+    assert ok_body["last_heartbeat"] is not None
+
+    # Stop AP and push config so it is queued for resync
+    dev_server.stop(grace=0.5)
+    push_res = client.put(
+        f"/api/devices/{device_id}/configuration",
+        json={"ssid": "Manual-Resync-WLAN", "vlan_id": 150},
+    )
+    assert push_res.status_code == 503
+
+    # 1st failed manual Echo -> consecutive_failures == 1, remains ONLINE until threshold 2
+    fail1 = client.post(f"/api/devices/{device_id}/health-check")
+    assert fail1.status_code == 200
+    assert fail1.json()["status"] == "ONLINE"
+    assert fail1.json()["consecutive_failures"] == 1
+
+    # 2nd failed manual Echo -> transitions to OFFLINE immediately
+    fail2 = client.post(f"/api/devices/{device_id}/health-check")
+    assert fail2.status_code == 200
+    assert fail2.json()["status"] == "OFFLINE"
+    assert fail2.json()["consecutive_failures"] == 2
+
+    # Bring AP back up: manual Echo immediately restores ONLINE and resyncs pending config
+    restarted_store = DeviceStore(dev_db)
+    restarted_server = DeviceGrpcServer(restarted_store, host="127.0.0.1", port=dev_port)
+    restarted_server.start()
+    try:
+        recovered = client.post(f"/api/devices/{device_id}/health-check")
+        assert recovered.status_code == 200
+        assert recovered.json()["status"] == "ONLINE"
+        assert recovered.json()["consecutive_failures"] == 0
+
+        cfg = client.get(f"/api/devices/{device_id}/configuration").json()
+        assert cfg["sync_status"] == "SYNCED"
+        assert cfg["applied_version"] == 1
+        assert restarted_store.get_configuration().ssid == "Manual-Resync-WLAN"
+    finally:
+        restarted_server.stop(grace=0.5)

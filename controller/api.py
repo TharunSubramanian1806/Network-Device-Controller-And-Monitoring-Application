@@ -1,4 +1,4 @@
-"""FastAPI REST API, service container, CORS, and exception handlers."""
+"""FastAPI REST API, service container, and exception handlers."""
 
 from contextlib import asynccontextmanager
 from dataclasses import asdict, dataclass
@@ -7,7 +7,6 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI, Path, Query, Request, status
 from fastapi.exceptions import RequestValidationError
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from controller.config import ControllerSettings
@@ -45,7 +44,7 @@ from controller.schemas import (
     MonitoringSummaryResponse,
     StatusHistoryItemResponse,
 )
-from controller.status_service import AsyncHealthMonitor, StatusService
+from controller.status_service import AsyncHealthMonitor, DeviceStatusRecord, StatusService
 from database.db import close_connection, get_connection
 from database.devices import list_devices as db_list_devices
 from database.init_db import initialize_database
@@ -293,6 +292,21 @@ def _to_device_response(device: DeviceDetails) -> DeviceResponse:
     return DeviceResponse(**asdict(device))
 
 
+def _to_device_status_response(
+    device: DeviceDetails,
+    status_rec: DeviceStatusRecord,
+) -> DeviceStatusResponse:
+    """Assemble DeviceStatusResponse from device metadata and status record."""
+    return DeviceStatusResponse(
+        device_id=device.device_id,
+        device_name=device.device_name,
+        status=status_rec.status,
+        consecutive_failures=status_rec.consecutive_failures,
+        last_heartbeat=status_rec.last_heartbeat,
+        last_status_change=status_rec.last_status_change,
+    )
+
+
 def _get_container(request: Request) -> ControllerContainer:
     """Dependency providing the app's ControllerContainer."""
     return request.app.state.container
@@ -359,13 +373,6 @@ def create_app(
     )
     app.state.container = container
 
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=list(resolved_settings.cors_origins),
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
     _register_exception_handlers(app)
 
     ContainerDep = Annotated[ControllerContainer, Depends(_get_container)]
@@ -486,14 +493,22 @@ def create_app(
         """Retrieve operational health status and consecutive failure count."""
         device = ctrl.device_service.get_device(device_id)
         status_rec = ctrl.status_service.get_status(device_id)
-        return DeviceStatusResponse(
-            device_id=device.device_id,
-            device_name=device.device_name,
-            status=status_rec.status,
-            consecutive_failures=status_rec.consecutive_failures,
-            last_heartbeat=status_rec.last_heartbeat,
-            last_status_change=status_rec.last_status_change,
-        )
+        return _to_device_status_response(device, status_rec)
+
+    @app.post(
+        "/api/devices/{device_id}/health-check",
+        response_model=DeviceStatusResponse,
+        tags=["Health Monitoring"],
+        summary="Run an immediate AP health check",
+    )
+    def check_device_health(
+        device_id: DeviceIdPath,
+        ctrl: ContainerDep,
+    ) -> DeviceStatusResponse:
+        """Trigger an immediate gRPC Echo check for device_id and return updated status."""
+        device = ctrl.device_service.get_device(device_id)
+        status_rec = ctrl.status_service.check_device_health(device_id)
+        return _to_device_status_response(device, status_rec)
 
     @app.get(
         "/api/devices/{device_id}/history",

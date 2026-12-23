@@ -21,7 +21,7 @@ export function parseApiError(err, fallbackMessage = "An unexpected error occurr
       code: isTimeout ? "REQUEST_TIMEOUT" : "BACKEND_UNREACHABLE",
       message: isTimeout
         ? "The controller took too long to respond. Please check device reachability and retry."
-        : "Cannot connect to the WLC controller backend. Ensure the FastAPI server is running on port 8000.",
+        : "Cannot connect to the WLC controller backend. Ensure the controller service is running.",
       details: null,
       isNetworkError: true,
     };

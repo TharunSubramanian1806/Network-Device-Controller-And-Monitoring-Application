@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Button, Col, Form, InputGroup, Modal, Row } from "react-bootstrap";
+import { Button, Col, Form, InputGroup, Modal, Row, Spinner } from "react-bootstrap";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import DataTable from "../components/DataTable";
 import PaginationBar from "../components/PaginationBar";
@@ -11,6 +11,7 @@ import {
   onboardDevice,
   updateDevice,
 } from "../services/deviceService";
+import { checkDeviceHealth } from "../services/monitoringService";
 import { getErrorTitle, parseApiError } from "../utils/errorHandler";
 import { formatTimestamp } from "../utils/formatters";
 import {
@@ -19,6 +20,7 @@ import {
   showError,
   showLoading,
   showSuccess,
+  showWarning,
 } from "../utils/sweetAlert";
 
 const PAGE_SIZE = 10;
@@ -32,6 +34,7 @@ export default function AccessPoints() {
 
   const [devices, setDevices] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [checkingDeviceIds, setCheckingDeviceIds] = useState({});
   const inFlightRef = useRef(false);
   const hasLoadedRef = useRef(false);
 
@@ -268,6 +271,62 @@ export default function AccessPoints() {
     }
   };
 
+  const handleCheckHealth = async (row) => {
+    const devId = row.device_id;
+    if (checkingDeviceIds[devId]) return;
+
+    setCheckingDeviceIds((prev) => ({ ...prev, [devId]: true }));
+    try {
+      const result = await checkDeviceHealth(devId);
+      setDevices((prev) =>
+        prev.map((item) =>
+          item.device_id === devId
+            ? {
+                ...item,
+                status: result.status,
+                consecutive_failures: result.consecutive_failures,
+                last_heartbeat: result.last_heartbeat,
+              }
+            : item
+        )
+      );
+      setSelectedDevice((prev) =>
+        prev && prev.device_id === devId
+          ? {
+              ...prev,
+              status: result.status,
+              consecutive_failures: result.consecutive_failures,
+              last_heartbeat: result.last_heartbeat,
+            }
+          : prev
+      );
+      await loadDevices({ silent: true, silentError: true });
+      triggerRefresh();
+
+      if (result.status === "ONLINE" && result.consecutive_failures === 0) {
+        await showSuccess(
+          "Access Point Online",
+          `'${row.device_name}' (${row.management_ip}) responded to Echo and is ONLINE.`
+        );
+      } else if (result.status === "OFFLINE") {
+        await showError(
+          "Access Point Offline",
+          `'${row.device_name}' (${row.management_ip}) failed the Echo check (${result.consecutive_failures} consecutive failures) and is OFFLINE.`
+        );
+      } else {
+        await showWarning(
+          "Echo Check Failed",
+          `'${row.device_name}' (${row.management_ip}) did not respond (${result.consecutive_failures} consecutive failure). Status remains ${result.status} until the offline threshold is reached.`
+        );
+      }
+    } catch (err) {
+      const parsed = err.parsedError || parseApiError(err);
+      showError(getErrorTitle(parsed), parsed.message);
+    } finally {
+      setCheckingDeviceIds((prev) => ({ ...prev, [devId]: false }));
+    }
+  };
+
   const columns = [
     {
       key: "device_uid",
@@ -320,40 +379,69 @@ export default function AccessPoints() {
     {
       key: "actions",
       label: "Actions",
-      render: (row) => (
-        <div className="d-flex flex-wrap gap-1">
-          <Button
-            variant="light"
-            size="sm"
-            className="border"
-            title="View Details"
-            aria-label={`View ${row.device_name}`}
-            onClick={() => handleViewDetails(row.device_id)}
-          >
-            <i className="bi bi-eye" aria-hidden="true" />
-          </Button>
-          <Button
-            variant="light"
-            size="sm"
-            className="border"
-            title="Edit Access Point"
-            aria-label={`Edit ${row.device_name}`}
-            onClick={() => handleOpenEdit(row)}
-          >
-            <i className="bi bi-pencil-square" style={{ color: "var(--wlc-primary)" }} aria-hidden="true" />
-          </Button>
-          <Button
-            variant="light"
-            size="sm"
-            className="border"
-            title="Delete Access Point"
-            aria-label={`Delete ${row.device_name}`}
-            onClick={() => handleDelete(row)}
-          >
-            <i className="bi bi-trash" style={{ color: "var(--wlc-offline)" }} aria-hidden="true" />
-          </Button>
-        </div>
-      ),
+      render: (row) => {
+        const isChecking = Boolean(checkingDeviceIds[row.device_id]);
+        return (
+          <div className="d-flex flex-wrap gap-1">
+            <Button
+              variant="light"
+              size="sm"
+              className="border"
+              title="Check Health (Echo)"
+              aria-label={`Check health for ${row.device_name}`}
+              disabled={isChecking}
+              onClick={() => handleCheckHealth(row)}
+            >
+              {isChecking ? (
+                <Spinner
+                  as="span"
+                  animation="border"
+                  size="sm"
+                  role="status"
+                  aria-hidden="true"
+                  style={{ color: "var(--wlc-primary)" }}
+                />
+              ) : (
+                <i
+                  className="bi bi-arrow-clockwise"
+                  style={{ color: "var(--wlc-primary)" }}
+                  aria-hidden="true"
+                />
+              )}
+            </Button>
+            <Button
+              variant="light"
+              size="sm"
+              className="border"
+              title="View Details"
+              aria-label={`View ${row.device_name}`}
+              onClick={() => handleViewDetails(row.device_id)}
+            >
+              <i className="bi bi-eye" aria-hidden="true" />
+            </Button>
+            <Button
+              variant="light"
+              size="sm"
+              className="border"
+              title="Edit Access Point"
+              aria-label={`Edit ${row.device_name}`}
+              onClick={() => handleOpenEdit(row)}
+            >
+              <i className="bi bi-pencil-square" style={{ color: "var(--wlc-primary)" }} aria-hidden="true" />
+            </Button>
+            <Button
+              variant="light"
+              size="sm"
+              className="border"
+              title="Delete Access Point"
+              aria-label={`Delete ${row.device_name}`}
+              onClick={() => handleDelete(row)}
+            >
+              <i className="bi bi-trash" style={{ color: "var(--wlc-offline)" }} aria-hidden="true" />
+            </Button>
+          </div>
+        );
+      },
     },
   ];
 
