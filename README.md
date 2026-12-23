@@ -1,8 +1,16 @@
-# embedWLC – Wireless LAN Controller
+# Network Device Controller and Monitoring Application
 
-**embedWLC** is a simulated Wireless LAN Controller (WLC) platform built with **Python**, **FastAPI**, **gRPC**, **Protocol Buffers**, **SQLite**, **React**, **Bootstrap**, and **Docker Compose**. It models how a centralized enterprise network controller discovers, monitors, configures, and tracks multiple Access Points (APs) across an isolated container network.
+The **Network Device Controller and Monitoring Application** is a simulated Wireless LAN Controller (WLC) platform built with **Python**, **FastAPI**, **gRPC**, **Protocol Buffers**, **SQLite**, **React**, **Bootstrap**, and **Docker Compose**. It models how a centralized enterprise network controller discovers, monitors, configures, and tracks multiple Access Points (APs) across an isolated container network.
 
 Each simulated AP runs in its own Docker container with an independent gRPC server and its own persistent SQLite database. The central controller exposes a REST API for the React web dashboard, stores centralized state in its own SQLite database, pushes configuration updates to APs via gRPC, and runs a background health monitor that detects offline APs and automatically resynchronizes pending configurations when an AP recovers.
+
+---
+
+## 🎥 Project Demo
+
+Watch the application walkthrough:
+
+[▶ Demo Video](https://www.image2url.com/r2/default/videos/1798020666878-1b183a4f-c9fc-4984-b78a-8e639947907d.mp4)
 
 ---
 
@@ -49,7 +57,7 @@ Each simulated AP runs in its own Docker container with an independent gRPC serv
 
 ### Communication Flow
 
-1. A user opens the **embedWLC** dashboard in a browser (`http://localhost:3000`).
+1. A user opens the **Network Device Controller and Monitoring Application** dashboard in a browser (`http://localhost:3000`).
 2. **Nginx** (`wlc-frontend`) serves the compiled React SPA static files (`dist/`).
 3. Browser API calls use relative `/api/...` and `/health` paths, keeping all browser requests **same-origin** (no CORS middleware is required on the controller).
 4. **Nginx** forwards `/api/` and `/health` requests over the Docker network (`wlc_net`) to the **FastAPI Controller** (`http://controller:8000`).
@@ -287,7 +295,7 @@ Once running, open the **Access Points** page in the UI and onboard any of the 5
 
 | Target | URL | Description |
 |---|---|---|
-| **Web Dashboard** | `http://localhost:3000` | Main embedWLC React UI served by Nginx |
+| **Web Dashboard** | `http://localhost:3000` | Main React dashboard served by Nginx |
 | **Health (via Nginx)** | `http://localhost:3000/health` | Same-origin proxied controller health JSON |
 | **Devices API (via Nginx)** | `http://localhost:3000/api/devices` | Same-origin proxied REST endpoint |
 | **Controller API (Direct)** | `http://localhost:8000` | Direct Uvicorn/FastAPI host binding |
@@ -505,7 +513,7 @@ Health monitoring is driven by the controller's `AsyncHealthMonitor` (`controlle
 
 ## Database Design
 
-embedWLC uses a two-layer SQLite architecture so the controller never accesses an AP's database directly and each AP owns its local device state.
+The application uses a two-layer SQLite architecture so the controller never accesses an AP's database directly and each AP owns its local device state.
 
 ### 1. Controller Database (`/data/wireless_controller.db` via `controller_data` volume)
 
